@@ -22,3 +22,16 @@ TICK_SECONDS = 60  # server calendar and day values
 SERVER_LOOKAHEAD_DAYS = 31
 REQUEST_TIMEOUT = 20
 STORE_VERSION = 1
+
+# TMS export entry (Cine Digital "Ticketing Standard" XML)
+CONF_KIND = "kind"
+KIND_TMS = "tms"
+CONF_MERGE = "merge"
+CONF_LINK = "link_{}"  # .format(1..3)
+CONF_SOURCES = "sources"
+CONF_AUDITORIUMS = "auditoriums"
+CONF_CAPACITY = "capacity_{}"  # .format(tms number)
+CONF_TOKEN = "token"
+MAX_SOURCES = 3
+TMS_PATH = "/api/mars_kinokasse/tms.xml"
+TMS_PATH_TOKEN = "/api/mars_kinokasse/tms/{token}.xml"

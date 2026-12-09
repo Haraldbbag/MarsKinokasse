@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<ROWO_Export>
+ <Show>
+  <ShowID>14609</ShowID><Screen>Kino 1</Screen><ScreenNr>1</ScreenNr><ScreenName>Kino ATELIER</ScreenName>
+  <ShowTime>2026-11-16 17:30</ShowTime><EDINumber>1</EDINumber><EDIFilmNumber>292788</EDIFilmNumber><deovomu>D</deovomu>
+  <Title>Testfilm</Title><Show3d>false</Show3d><RunTime>117</RunTime><PreliminaryRunTime>5</PreliminaryRunTime>
+  <ShowEndTime>2026-11-16 19:32</ShowEndTime><Viewer>2</Viewer><still_available>73</still_available>
+ </Show>
+ <Show>
+  <ShowID>14601</ShowID><Screen>Kino 1</Screen><ScreenNr>1</ScreenNr><ScreenName>Kino ATELIER</ScreenName>
+  <ShowTime>2026-11-16 23:00</ShowTime><EDINumber>0</EDINumber><EDIFilmNumber>0</EDIFilmNumber><deovomu>U</deovomu>
+  <Title>Spät &amp; Spätér (OmdU)</Title><Show3d>true</Show3d><RunTime>100</RunTime><PreliminaryRunTime>20</PreliminaryRunTime>
+  <ShowEndTime>2026-11-17 01:00</ShowEndTime><Viewer>10</Viewer><still_available>65</still_available>
+ </Show>
+</ROWO_Export>
