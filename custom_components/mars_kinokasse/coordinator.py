@@ -128,6 +128,9 @@ class MarsCoordinator(DataUpdateCoordinator[MarsData]):
         )
         self.book: dict[str, MarsShow] = {}
         self._last_try: datetime | None = None
+        # last good raw export, shared with a TMS export of the same Kasse (no double polling)
+        self.last_raw: bytes | None = None
+        self.last_raw_time: datetime | None = None
         self._state = MarsData()
 
     # ------------------------------------------------------------ setup / store
@@ -167,6 +170,8 @@ class MarsCoordinator(DataUpdateCoordinator[MarsData]):
             self._state.mars_ok = False
             self._state.mars_error = str(err)
             return
+        self.last_raw = raw
+        self.last_raw_time = now
         self.book = update_book(self.book, fresh, now, self.keep_days)
         if not self._state.mars_ok and self._state.mars_error:
             _LOGGER.info("MARS-Kasse wieder erreichbar")

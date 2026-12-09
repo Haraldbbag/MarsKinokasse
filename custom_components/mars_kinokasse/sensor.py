@@ -20,6 +20,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .coordinator import MarsConfigEntry, MarsCoordinator
 from .entity import HubEntity, ScreenEntity
 from .logic import DayValues, MergedShow
+from .tms import TmsCoordinator, TmsEntity, export_url, is_tms
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -82,6 +83,12 @@ SENSORS: tuple[ScreenSensorDescription, ...] = (
 async def async_setup_entry(
     hass: HomeAssistant, entry: MarsConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
+    if is_tms(entry):
+        t: TmsCoordinator = entry.runtime_data
+        tms_entities: list[SensorEntity] = [TmsShows(t, "tms_shows"), TmsRequest(t, "tms_request")]
+        tms_entities.extend(TmsSourceUpdated(t, i) for i in range(len(t.sources)))
+        async_add_entities(tms_entities)
+        return
     c = entry.runtime_data
     entities: list[SensorEntity] = [MarsUpdated(c, "last_update")]
     for n in range(1, c.screens + 1):
@@ -162,3 +169,74 @@ class MarsUpdated(HubEntity, SensorEntity):
     def native_value(self) -> datetime | None:
         d = self.coordinator.data
         return d.mars_updated if d else None
+
+
+# ---------------------------------------------------------------- TMS export
+
+
+class TmsShows(TmsEntity, SensorEntity):
+    """Number of shows in the export; the link and the auditoriums as attributes."""
+
+    _attr_translation_key = "tms_shows"
+    _attr_icon = "mdi:file-xml-box"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    @property
+    def native_value(self) -> int | None:
+        d = self.coordinator.data
+        return sum(d.rows_per_auditorium.values()) if d else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        c = self.coordinator
+        d = c.data
+        counts = d.rows_per_auditorium if d else {}
+        return {
+            "link": export_url(self.hass, c.token),
+            "saele": [
+                {
+                    "tms_saal": a.number,
+                    "kasse": a.source + 1,
+                    "saal_kasse": a.screen_nr,
+                    "name": a.name,
+                    "plaetze": a.capacity,
+                    "vorstellungen": counts.get(a.number, 0),
+                }
+                for a in c.auditoriums
+            ],
+            "unbekannte_saele": d.unknown if d else [],
+        }
+
+
+class TmsRequest(TmsEntity, SensorEntity):
+    """When the TMS fetched the XML the last time."""
+
+    _attr_translation_key = "tms_request"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    @property
+    def native_value(self) -> datetime | None:
+        d = self.coordinator.data
+        return d.last_request if d else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        d = self.coordinator.data
+        return {"von": d.last_request_from if d else None}
+
+
+class TmsSourceUpdated(TmsEntity, SensorEntity):
+    _attr_translation_key = "tms_source_updated"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, coordinator: TmsCoordinator, idx: int) -> None:
+        super().__init__(coordinator, f"source{idx + 1}_updated")
+        self.idx = idx
+        self._attr_translation_placeholders = {"n": str(idx + 1)}
+
+    @property
+    def native_value(self) -> datetime | None:
+        d = self.coordinator.data
+        return d.sources[self.idx].updated if d else None

@@ -3,6 +3,14 @@
     "step": {
       "user": {
         "title": "MARS Kinokasse",
+        "description": "Was soll eingerichtet werden?",
+        "menu_options": {
+          "kasse": "Kasse (Spielplan-Kalender und Zuschauerzahlen je Saal)",
+          "tms": "TMS-Export (Cine-Digital-XML aus einer oder mehreren Kassen)"
+        }
+      },
+      "kasse": {
+        "title": "MARS Kinokasse",
         "description": "GetRoWo-Export der MARS-Kasse (z. B. Museum Port 3080, Blaue Brücke Port 3070).",
         "data": {
           "name": "Name",
@@ -11,14 +19,75 @@
           "user_id": "GetRoWoID",
           "password": "GetRoWoPass"
         }
+      },
+      "tms": {
+        "title": "TMS-Export",
+        "description": "Erzeugt eine XML im Cine-Digital-Standard (Ticketing Standard) für das TMS und stellt sie als Link bereit.\n\nSollen mehrere Kassen zusammengeführt werden? Dann können bis zu 3 Kassen angegeben werden, ihre Säle werden der Reihe nach durchnummeriert.",
+        "data": {
+          "name": "Name",
+          "merge": "Kassen zusammenführen"
+        }
+      },
+      "tms_links": {
+        "title": "Kassen-Links",
+        "description": "Den kompletten GetRoWo-Link der Kasse einfügen (http://Rechner:Port/GetRoWo?GetRoWoID=…&GetRoWoPass=…). Die Reihenfolge bestimmt die Saalnummern: erst alle Säle von Kasse 1, dann Kasse 2, dann Kasse 3.\n\n{kasse}",
+        "data": {
+          "link_1": "Kasse 1",
+          "link_2": "Kasse 2 (optional)",
+          "link_3": "Kasse 3 (optional)"
+        }
+      },
+      "tms_screens": {
+        "title": "Säle im TMS",
+        "description": "Diese Säle wurden in den Kassen gefunden und so durchnummeriert:\n\n{table}\n\nPlätze je Saal prüfen (vorbelegt mit dem häufigsten Wert aus der Kasse). Sie werden als AuditoriumCapacity ausgegeben.",
+        "data": {
+          "capacity_1": "Saal 1: Plätze",
+          "capacity_2": "Saal 2: Plätze",
+          "capacity_3": "Saal 3: Plätze",
+          "capacity_4": "Saal 4: Plätze",
+          "capacity_5": "Saal 5: Plätze",
+          "capacity_6": "Saal 6: Plätze",
+          "capacity_7": "Saal 7: Plätze",
+          "capacity_8": "Saal 8: Plätze",
+          "capacity_9": "Saal 9: Plätze",
+          "capacity_10": "Saal 10: Plätze",
+          "capacity_11": "Saal 11: Plätze",
+          "capacity_12": "Saal 12: Plätze",
+          "capacity_13": "Saal 13: Plätze",
+          "capacity_14": "Saal 14: Plätze",
+          "capacity_15": "Saal 15: Plätze",
+          "capacity_16": "Saal 16: Plätze",
+          "capacity_17": "Saal 17: Plätze",
+          "capacity_18": "Saal 18: Plätze",
+          "capacity_19": "Saal 19: Plätze",
+          "capacity_20": "Saal 20: Plätze",
+          "capacity_21": "Saal 21: Plätze",
+          "capacity_22": "Saal 22: Plätze",
+          "capacity_23": "Saal 23: Plätze",
+          "capacity_24": "Saal 24: Plätze",
+          "capacity_25": "Saal 25: Plätze",
+          "capacity_26": "Saal 26: Plätze",
+          "capacity_27": "Saal 27: Plätze",
+          "capacity_28": "Saal 28: Plätze",
+          "capacity_29": "Saal 29: Plätze",
+          "capacity_30": "Saal 30: Plätze"
+        }
       }
     },
     "error": {
       "cannot_connect": "MARS-Export nicht erreichbar (Netz, Port oder Zugangsdaten prüfen)",
-      "invalid_answer": "Antwort ist kein GetRoWo-Export"
+      "invalid_answer": "Antwort ist kein GetRoWo-Export",
+      "invalid_link": "Kein GetRoWo-Link (Rechner, Port, GetRoWoID und GetRoWoPass nötig)",
+      "duplicate_link": "Diese Kasse ist schon angegeben",
+      "cannot_connect_kasse": "Kasse nicht erreichbar. Bei HTTP 404 sperrt die Kasse schnelle Abrufe: 5 Minuten warten und erneut versuchen.",
+      "invalid_answer_kasse": "Antwort ist kein GetRoWo-Export",
+      "no_link": "Mindestens eine Kasse angeben"
     },
     "abort": {
       "already_configured": "Dieser Export ist schon eingerichtet"
+    },
+    "create_entry": {
+      "tms_created": "TMS-Export eingerichtet. Link für das TMS:\n\n{link}\n\nDer Link steht auch im Attribut „link“ des Sensors „Vorstellungen im Export“."
     }
   },
   "options": {
@@ -42,13 +111,75 @@
           "calendar_8": "Kino 8: Kalender Kinoserver",
           "calendar_9": "Kino 9: Kalender Kinoserver"
         }
+      },
+      "tms_merge": {
+        "title": "TMS-Export",
+        "description": "Link für das TMS (bleibt gleich):\n\n{link}\n\nHier können Kassen, Reihenfolge und Plätze geändert und die Säle neu eingelesen werden.",
+        "data": {
+          "merge": "Kassen zusammenführen"
+        }
+      },
+      "links": {
+        "title": "Kassen-Links",
+        "description": "Den kompletten GetRoWo-Link der Kasse einfügen (http://Rechner:Port/GetRoWo?GetRoWoID=…&GetRoWoPass=…). Die Reihenfolge bestimmt die Saalnummern: erst alle Säle von Kasse 1, dann Kasse 2, dann Kasse 3.\n\n{kasse}",
+        "data": {
+          "link_1": "Kasse 1",
+          "link_2": "Kasse 2 (optional)",
+          "link_3": "Kasse 3 (optional)"
+        }
+      },
+      "screens": {
+        "title": "Säle im TMS",
+        "description": "Diese Säle wurden in den Kassen gefunden und so durchnummeriert:\n\n{table}\n\nPlätze je Saal prüfen (vorbelegt mit dem häufigsten Wert aus der Kasse). Sie werden als AuditoriumCapacity ausgegeben.",
+        "data": {
+          "capacity_1": "Saal 1: Plätze",
+          "capacity_2": "Saal 2: Plätze",
+          "capacity_3": "Saal 3: Plätze",
+          "capacity_4": "Saal 4: Plätze",
+          "capacity_5": "Saal 5: Plätze",
+          "capacity_6": "Saal 6: Plätze",
+          "capacity_7": "Saal 7: Plätze",
+          "capacity_8": "Saal 8: Plätze",
+          "capacity_9": "Saal 9: Plätze",
+          "capacity_10": "Saal 10: Plätze",
+          "capacity_11": "Saal 11: Plätze",
+          "capacity_12": "Saal 12: Plätze",
+          "capacity_13": "Saal 13: Plätze",
+          "capacity_14": "Saal 14: Plätze",
+          "capacity_15": "Saal 15: Plätze",
+          "capacity_16": "Saal 16: Plätze",
+          "capacity_17": "Saal 17: Plätze",
+          "capacity_18": "Saal 18: Plätze",
+          "capacity_19": "Saal 19: Plätze",
+          "capacity_20": "Saal 20: Plätze",
+          "capacity_21": "Saal 21: Plätze",
+          "capacity_22": "Saal 22: Plätze",
+          "capacity_23": "Saal 23: Plätze",
+          "capacity_24": "Saal 24: Plätze",
+          "capacity_25": "Saal 25: Plätze",
+          "capacity_26": "Saal 26: Plätze",
+          "capacity_27": "Saal 27: Plätze",
+          "capacity_28": "Saal 28: Plätze",
+          "capacity_29": "Saal 29: Plätze",
+          "capacity_30": "Saal 30: Plätze"
+        }
       }
+    },
+    "error": {
+      "invalid_link": "Kein GetRoWo-Link (Rechner, Port, GetRoWoID und GetRoWoPass nötig)",
+      "duplicate_link": "Diese Kasse ist schon angegeben",
+      "cannot_connect_kasse": "Kasse nicht erreichbar. Bei HTTP 404 sperrt die Kasse schnelle Abrufe: 5 Minuten warten und erneut versuchen.",
+      "invalid_answer_kasse": "Antwort ist kein GetRoWo-Export",
+      "no_link": "Mindestens eine Kasse angeben"
     }
   },
   "entity": {
     "binary_sensor": {
       "connection": {
         "name": "Kasse erreichbar"
+      },
+      "tms_source_ok": {
+        "name": "Kasse {n} erreichbar"
       }
     },
     "sensor": {
@@ -75,7 +206,22 @@
       },
       "shows_today": {
         "name": "Vorstellungen heute"
+      },
+      "tms_shows": {
+        "name": "Vorstellungen im Export"
+      },
+      "tms_request": {
+        "name": "Letzter TMS-Abruf"
+      },
+      "tms_source_updated": {
+        "name": "Kasse {n} letzter Abruf"
       }
+    }
+  },
+  "issues": {
+    "unknown_screens": {
+      "title": "TMS-Export: neuer Saal in einer Kasse",
+      "description": "Im TMS-Export „{title}“ liefert die Kasse Vorstellungen für Säle, die noch keine TMS-Nummer haben: {screens}. Diese Vorstellungen fehlen in der XML. Unter Einstellungen → Geräte & Dienste → MARS Kinokasse → „{title}“ → Konfigurieren die Säle neu einlesen."
     }
   }
 }
