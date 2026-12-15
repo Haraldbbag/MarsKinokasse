@@ -133,9 +133,7 @@ async def test_real_server_calendar(hass: HomeAssistant, berlin, freezer, aiocli
 async def test_config_flow(hass: HomeAssistant, aioclient_mock) -> None:
     aioclient_mock.get("http://10.0.0.1:3080/GetRoWo", content=SAMPLE)
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
-    assert result["type"] == "menu"
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "kasse"})
-    assert result["type"] == "form" and result["step_id"] == "kasse"
+    assert result["type"] == "form" and result["step_id"] == "user"
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
         {"name": "Kasse MARS", "host": "10.0.0.1", "port": 3080, "user_id": "u", "password": "p"},
@@ -144,7 +142,9 @@ async def test_config_flow(hass: HomeAssistant, aioclient_mock) -> None:
     assert "name" not in result["data"]
     entry = hass.config_entries.async_entries(DOMAIN)[0]
     result = await hass.config_entries.options.async_init(entry.entry_id)
-    assert result["type"] == "form"
+    assert result["type"] == "menu"
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "settings"})
+    assert result["type"] == "form" and result["step_id"] == "settings"
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
         {"screens": 3, "scan_minutes": 5, "tolerance_minutes": 10, "day_start": "04:00:00", "keep_days": 183},
@@ -152,13 +152,12 @@ async def test_config_flow(hass: HomeAssistant, aioclient_mock) -> None:
     assert result["type"] == "create_entry"
 
 
-# ---------------------------------------------------------------- TMS export
+# ---------------------------------------------------------------- Kassen zusammenführen (TMS)
 
-MUSEUM_LINK = "http://10.0.0.1:3080/GetRoWo?GetRoWoID=u&GetRoWoPass=p"
 ATELIER_LINK = "http://10.0.0.2:3090/GetRoWo?GetRoWoID=a&GetRoWoPass=q"
 
 
-async def test_tms_flow_and_export(
+async def test_merge_in_kasse(
     hass: HomeAssistant, berlin, freezer, aioclient_mock, hass_client_no_auth
 ) -> None:
     from homeassistant.setup import async_setup_component
@@ -167,79 +166,74 @@ async def test_tms_flow_and_export(
     assert await async_setup_component(hass, "http", {})
     aioclient_mock.get("http://10.0.0.1:3080/GetRoWo", content=SAMPLE)
     aioclient_mock.get("http://10.0.0.2:3090/GetRoWo", content=ATELIER)
-
-    # the Museum Kasse entry exists already -> the TMS export must not poll 3080 itself
     kasse = MockConfigEntry(domain=DOMAIN, title="Kasse MARS",
-                            data={"host": "10.0.0.1", "port": 3080, "user_id": "u", "password": "p"})
+                            data={"host": "10.0.0.1", "port": 3080, "user_id": "u", "password": "p"},
+                            options={"screens": 3, "scan_minutes": 5})
     kasse.add_to_hass(hass)
     assert await hass.config_entries.async_setup(kasse.entry_id)
     await hass.async_block_till_done()
-    calls_3080 = lambda: sum(1 for c in aioclient_mock.mock_calls if c[1].port == 3080)  # noqa: E731
-    assert calls_3080() == 1
+    calls = lambda port: sum(1 for c in aioclient_mock.mock_calls if c[1].port == port)  # noqa: E731
+    assert calls(3080) == 1
+    assert hass.states.get("sensor.kasse_mars_tms_vorstellungen") is None
 
-    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "tms"})
-    assert result["step_id"] == "tms"
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"name": "TMS-Export", "merge": True})
-    assert result["step_id"] == "tms_links"
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"link_1": "kaputt"})
-    assert result["errors"] == {"link_1": "invalid_link"}
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"link_1": MUSEUM_LINK, "link_2": ATELIER_LINK})
-    assert result["step_id"] == "tms_screens", result
+    result = await hass.config_entries.options.async_init(kasse.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "merge"})
+    assert result["step_id"] == "merge"
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"merge": True})
+    assert result["step_id"] == "links"
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"link_2": "kaputt"})
+    assert result["errors"] == {"link_2": "invalid_link"}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"link_2": ATELIER_LINK})
+    assert result["step_id"] == "screens", result
     table = result["description_placeholders"]["table"]
     assert "| **3** | Kasse 2 (10.0.0.2:3090) | 1 · Kino ATELIER |" in table, table
-    result = await hass.config_entries.flow.async_configure(
+    result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"capacity_1": 381, "capacity_2": 107, "capacity_3": 75})
-    assert result["type"] == "create_entry" and result["title"] == "TMS-Export"
-    token = result["data"]["token"]
-    assert result["description_placeholders"]["link"].endswith(f"/api/mars_kinokasse/tms.xml?token={token}")
+    assert result["type"] == "create_entry"
     await hass.async_block_till_done()
-    assert calls_3080() == 1  # shared with the Kasse entry
+    assert kasse.options["screens"] == 3 and kasse.options["scan_minutes"] == 5  # settings kept
+    token = kasse.options["tms"]["token"]
+    assert calls(3080) == 2  # only the reload of the Kasse entry, the TMS export shares it
 
-    assert hass.states.get("binary_sensor.tms_export_kasse_1_erreichbar").state == "on"
-    assert hass.states.get("binary_sensor.tms_export_kasse_2_erreichbar").state == "on"
-    shows = hass.states.get("sensor.tms_export_vorstellungen_im_export")
+    # Kasse entities unchanged, TMS diagnostics on the same device
+    assert hass.states.get("calendar.kino1_spielplan") is not None
+    assert hass.states.get("calendar.kino4_spielplan") is None
+    assert hass.states.get("binary_sensor.kasse_mars_tms_kasse_1_erreichbar").state == "on"
+    assert hass.states.get("binary_sensor.kasse_mars_tms_kasse_2_erreichbar").state == "on"
+    shows = hass.states.get("sensor.kasse_mars_tms_vorstellungen")
     assert shows.state == "6", shows
     assert shows.attributes["saele"][2]["name"] == "Kino ATELIER"
+    assert shows.attributes["link"].endswith(f"/api/mars_kinokasse/tms.xml?token={token}")
 
     client = await hass_client_no_auth()
     resp = await client.get("/api/mars_kinokasse/tms.xml?token=falsch")
     assert resp.status == 403
     resp = await client.get(f"/api/mars_kinokasse/tms.xml?token={token}")
-    assert resp.status == 200
-    assert resp.headers["Content-Type"].startswith("application/xml")
+    assert resp.status == 200 and resp.headers["Content-Type"].startswith("application/xml")
     body = await resp.read()
     assert body.count(b"<Show>") == 6 and b"<AuditoriumNumber>3</AuditoriumNumber>" in body
     resp = await client.get(f"/api/mars_kinokasse/tms/{token}.xml")
     assert resp.status == 200 and await resp.read() == body
-    assert hass.states.get("sensor.tms_export_letzter_tms_abruf").state not in ("unknown", "unavailable")
+    assert hass.states.get("sensor.kasse_mars_letzter_tms_abruf").state not in ("unknown", "unavailable")
 
     # Atelier down -> last good state stays in the export
     aioclient_mock.clear_requests()
     aioclient_mock.get("http://10.0.0.2:3090/GetRoWo", status=404)
     aioclient_mock.get("http://10.0.0.1:3080/GetRoWo", content=SAMPLE)
-    tms = [e for e in hass.config_entries.async_entries(DOMAIN) if e.title == "TMS-Export"][0]
     freezer.tick(360)
-    await tms.runtime_data.async_refresh()
+    await kasse.runtime_data.tms.async_refresh()
     await hass.async_block_till_done()
-    assert hass.states.get("binary_sensor.tms_export_kasse_2_erreichbar").state == "off"
+    assert hass.states.get("binary_sensor.kasse_mars_tms_kasse_2_erreichbar").state == "off"
     resp = await client.get(f"/api/mars_kinokasse/tms.xml?token={token}")
     assert (await resp.read()).count(b"<AuditoriumNumber>3</AuditoriumNumber>") == 2
 
-    # options: same links -> screens again, capacity kept
-    result = await hass.config_entries.options.async_init(tms.entry_id)
-    assert result["step_id"] == "tms_merge"
+    # switch off again -> link gone, Kasse stays
+    result = await hass.config_entries.options.async_init(kasse.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "merge"})
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"merge": False})
-    assert result["step_id"] == "links"
-    aioclient_mock.clear_requests()
-    aioclient_mock.get("http://10.0.0.1:3080/GetRoWo", content=SAMPLE)
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {"link_1": MUSEUM_LINK})
-    assert result["step_id"] == "screens"
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"capacity_1": 381, "capacity_2": 107})
     assert result["type"] == "create_entry"
     await hass.async_block_till_done()
-    assert tms.data["token"] == token and len(tms.data["sources"]) == 1
+    assert "tms" not in kasse.options and kasse.options["screens"] == 3
+    resp = await client.get(f"/api/mars_kinokasse/tms.xml?token={token}")
+    assert resp.status == 403
+    assert hass.states.get("calendar.kino1_spielplan") is not None

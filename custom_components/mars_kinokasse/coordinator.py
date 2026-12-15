@@ -131,6 +131,7 @@ class MarsCoordinator(DataUpdateCoordinator[MarsData]):
         # last good raw export, shared with a TMS export of the same Kasse (no double polling)
         self.last_raw: bytes | None = None
         self.last_raw_time: datetime | None = None
+        self.tms: Any = None  # TmsCoordinator when 'Kassen zusammenführen' is on
         self._state = MarsData()
 
     # ------------------------------------------------------------ setup / store

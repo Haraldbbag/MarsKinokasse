@@ -1,4 +1,8 @@
-"""TMS export entry: reads up to 3 Kassen and serves one Cine Digital XML over HTTP."""
+"""TMS export of a Kasse entry: own Kasse + up to 2 more -> one Cine Digital XML over HTTP.
+
+Configured in the options of the Kasse entry ('Kassen zusammenführen'), stored in
+entry.options[CONF_TMS] = {sources: [...extra Kassen], auditoriums: [...], token: ...}.
+"""
 
 from __future__ import annotations
 
@@ -23,12 +27,11 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_AUDITORIUMS,
-    CONF_KIND,
     CONF_SOURCES,
+    CONF_TMS,
     CONF_TOKEN,
     DEFAULT_SCAN_MINUTES,
     DOMAIN,
-    KIND_TMS,
     STORE_VERSION,
     TICK_SECONDS,
     TMS_PATH,
@@ -50,8 +53,15 @@ _LOGGER = logging.getLogger(__name__)
 KEEP_PAST = timedelta(days=1)  # cached shows older than this are not exported any more
 
 
-def is_tms(entry: ConfigEntry) -> bool:
-    return entry.data.get(CONF_KIND) == KIND_TMS
+def tms_config(entry: ConfigEntry) -> dict[str, Any] | None:
+    """The TMS export settings of a Kasse entry, None if 'Kassen zusammenführen' is off."""
+    cfg = entry.options.get(CONF_TMS)
+    return cfg if isinstance(cfg, dict) and cfg.get(CONF_AUDITORIUMS) else None
+
+
+def own_source(entry: ConfigEntry) -> Source:
+    d = entry.data
+    return Source(str(d["host"]), int(d["port"]), d["user_id"], d["password"])
 
 
 PENDING = "pending"
@@ -66,7 +76,7 @@ def kasse_coordinator(
     None: there is none (or it is disabled / failed) -> own fetch.
     """
     for entry in hass.config_entries.async_entries(DOMAIN):
-        if is_tms(entry) or entry.disabled_by is not None:
+        if entry.disabled_by is not None:
             continue
         d = entry.data
         if not (
@@ -114,17 +124,20 @@ class TmsData:
 class TmsCoordinator(DataUpdateCoordinator[TmsData]):
     config_entry: ConfigEntry
 
-    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+    def __init__(
+        self, hass: HomeAssistant, entry: ConfigEntry, cfg: dict[str, Any], own: MarsCoordinator
+    ) -> None:
         super().__init__(
             hass,
             _LOGGER,
             config_entry=entry,
-            name=f"{DOMAIN} {entry.title}",
+            name=f"{DOMAIN} {entry.title} TMS",
             update_interval=timedelta(seconds=TICK_SECONDS),
         )
-        self.sources = [Source.from_dict(s) for s in entry.data[CONF_SOURCES]]
-        self.auditoriums = [Auditorium.from_dict(a) for a in entry.data[CONF_AUDITORIUMS]]
-        self.token: str = entry.data[CONF_TOKEN]
+        self.own = own
+        self.sources = [own_source(entry)] + [Source.from_dict(s) for s in cfg[CONF_SOURCES]]
+        self.auditoriums = [Auditorium.from_dict(a) for a in cfg[CONF_AUDITORIUMS]]
+        self.token: str = cfg[CONF_TOKEN]
         self.scan = timedelta(minutes=DEFAULT_SCAN_MINUTES)
         self._session = async_get_clientsession(hass)
         self._store: Store[dict[str, Any]] = Store(
@@ -187,11 +200,11 @@ class TmsCoordinator(DataUpdateCoordinator[TmsData]):
     async def _update_source(self, idx: int, now: datetime) -> bool:
         src = self.sources[idx]
         st = self._state.sources[idx]
-        shared = kasse_coordinator(self.hass, src)
+        shared = (self.own, self.config_entry) if idx == 0 else kasse_coordinator(self.hass, src)
         if shared == PENDING:
             return False
         if shared is not None:
-            kasse, kentry = shared
+            kasse, kentry = shared  # type: ignore[misc]
             st.via = f"Eintrag „{kentry.title}“"
             if kasse.last_raw is not None and kasse.last_raw_time is not None and (
                 st.updated is None or kasse.last_raw_time > st.updated
@@ -270,7 +283,7 @@ def _find(hass: HomeAssistant, token: str | None) -> TmsCoordinator | None:
     if not token:
         return None
     for entry in hass.config_entries.async_entries(DOMAIN):
-        coord = getattr(entry, "runtime_data", None)
+        coord = getattr(getattr(entry, "runtime_data", None), "tms", None)
         if isinstance(coord, TmsCoordinator) and hmac.compare_digest(coord.token, token):
             return coord
     return None
@@ -333,10 +346,5 @@ class TmsEntity(CoordinatorEntity[TmsCoordinator]):
     def __init__(self, coordinator: TmsCoordinator, key: str) -> None:
         super().__init__(coordinator)
         entry = coordinator.config_entry
-        self._attr_unique_id = f"{entry.entry_id}_{key}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name=entry.title,
-            manufacturer="MARS → Cine Digital",
-            model="TMS-Export (Ticketing Standard XML)",
-        )
+        self._attr_unique_id = f"{entry.entry_id}_tms_{key}"
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})

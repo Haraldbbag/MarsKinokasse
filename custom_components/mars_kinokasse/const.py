@@ -24,14 +24,13 @@ REQUEST_TIMEOUT = 20
 STORE_VERSION = 1
 
 # TMS export entry (Cine Digital "Ticketing Standard" XML)
-CONF_KIND = "kind"
-KIND_TMS = "tms"
+CONF_TMS = "tms"  # options key of the Kasse entry
 CONF_MERGE = "merge"
 CONF_LINK = "link_{}"  # .format(1..3)
 CONF_SOURCES = "sources"
 CONF_AUDITORIUMS = "auditoriums"
 CONF_CAPACITY = "capacity_{}"  # .format(tms number)
 CONF_TOKEN = "token"
-MAX_SOURCES = 3
+MAX_EXTRA_SOURCES = 2  # own Kasse + 2 = 3 Kassen
 TMS_PATH = "/api/mars_kinokasse/tms.xml"
 TMS_PATH_TOKEN = "/api/mars_kinokasse/tms/{token}.xml"
