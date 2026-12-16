@@ -20,7 +20,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .coordinator import MarsConfigEntry, MarsCoordinator
 from .entity import HubEntity, ScreenEntity
 from .logic import DayValues, MergedShow
-from .tms import TmsCoordinator, TmsEntity, export_url, is_tms
+from .tms import TmsCoordinator, TmsEntity, export_url
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -83,14 +83,12 @@ SENSORS: tuple[ScreenSensorDescription, ...] = (
 async def async_setup_entry(
     hass: HomeAssistant, entry: MarsConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
-    if is_tms(entry):
-        t: TmsCoordinator = entry.runtime_data
-        tms_entities: list[SensorEntity] = [TmsShows(t, "tms_shows"), TmsRequest(t, "tms_request")]
-        tms_entities.extend(TmsSourceUpdated(t, i) for i in range(len(t.sources)))
-        async_add_entities(tms_entities)
-        return
     c = entry.runtime_data
     entities: list[SensorEntity] = [MarsUpdated(c, "last_update")]
+    t: TmsCoordinator | None = c.tms
+    if t is not None:
+        entities += [TmsShows(t, "shows"), TmsRequest(t, "request")]
+        entities.extend(TmsSourceUpdated(t, i) for i in range(len(t.sources)))
     for n in range(1, c.screens + 1):
         entities.extend(ScreenSensor(c, n, desc) for desc in SENSORS)
         entities.append(ShowsToday(c, n))

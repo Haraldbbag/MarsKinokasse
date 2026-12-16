@@ -11,17 +11,17 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import MarsConfigEntry
 from .entity import HubEntity
-from .tms import TmsCoordinator, TmsEntity, is_tms
+from .tms import TmsCoordinator, TmsEntity
 
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: MarsConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
-    if is_tms(entry):
-        t: TmsCoordinator = entry.runtime_data
-        async_add_entities(TmsSourceOk(t, i) for i in range(len(t.sources)))
-        return
-    async_add_entities([MarsConnection(entry.runtime_data, "connection")])
+    c = entry.runtime_data
+    entities: list[BinarySensorEntity] = [MarsConnection(c, "connection")]
+    if c.tms is not None:
+        entities.extend(TmsSourceOk(c.tms, i) for i in range(len(c.tms.sources)))
+    async_add_entities(entities)
 
 
 class MarsConnection(HubEntity, BinarySensorEntity):
